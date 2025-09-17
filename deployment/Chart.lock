@@ -1,0 +1,6 @@
+dependencies:
+- name: postgres
+  repository: file://../infra/postgres
+  version: 0.1.0
+digest: sha256:d45cddbdf7fd5da27ddbf0d072c02f09816276ff45e6f0ca732743088ced9279
+generated: "2025-09-16T12:01:58.901226+03:00"

@@ -1,0 +1,127 @@
+enabled: true
+replicaCount: 1
+
+image:
+  repository: postgres
+  pullPolicy: IfNotPresent
+  tag: "15.4"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: "postgres"
+terminationGracePeriodSeconds: 30
+
+environmentVariables:
+  POSTGRES_USER: "*****"
+  POSTGRES_PASSWORD: "*****"
+  POSTGRES_DB: postgres
+  PGDATA: /var/lib/postgresql/data/dbdata
+  POSTGRES_SHARED_BUFFERS: "256MB"
+  POSTGRES_EFFECTIVE_CACHE_SIZE: "1GB"
+  POSTGRES_WORK_MEM: "4MB"
+  POSTGRES_MAINTENANCE_WORK_MEM: "64MB"
+
+serviceAccount:
+  create: true
+  name: postgres-serviceaccount
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "5432"
+
+podSecurityContext:
+  fsGroup: 999
+  runAsUser: 999
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: false
+  runAsNonRoot: true
+  runAsUser: 999
+
+service:
+  type: ClusterIP
+  port: 5432
+  annotations:
+    service.kubernetes.io/topology-aware-hints: auto
+  headless:
+    annotations: {}
+
+ingress:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 1000m
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 1Gi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+    - weight: 100
+      podAffinityTerm:
+        labelSelector:
+          matchExpressions:
+          - key: app.kubernetes.io/name
+            operator: In
+            values:
+            - postgres
+        topologyKey: kubernetes.io/hostname
+
+volume:
+  enabled: true
+  className: "local-path"
+  size: 10Gi
+  mountPath: /var/lib/postgresql/data
+  annotations:
+    volume.kubernetes.io/selected-node: "*****"
+
+postgresql:
+  initdbArgs: "--encoding=UTF8 --locale=C"
+
+livenessProbe:
+  initialDelaySeconds: 60
+  periodSeconds: 30
+  timeoutSeconds: 10
+  failureThreshold: 6
+  successThreshold: 1
+  exec:
+    command:
+    - /bin/bash
+    - -c
+    - |
+      pg_isready -U $POSTGRES_USER -d $POSTGRES_DB -h localhost -p 5432
+
+readinessProbe:
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+  successThreshold: 1
+  exec:
+    command:
+    - /bin/bash
+    - -c
+    - |
+      pg_isready -U $POSTGRES_USER -d $POSTGRES_DB -h localhost -p 5432
+
+backup:
+  enabled: false
+  schedule: "0 2 * * *"
+  retention: "7d"
+
+monitoring:
+  enabled: true
+
+tests:
+  enabled: true

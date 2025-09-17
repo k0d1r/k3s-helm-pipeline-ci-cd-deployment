@@ -1,0 +1,119 @@
+gitlabUrl: https://*****.com/
+runnerRegistrationToken: "*****"
+runnerToken: ""
+tags: "k3s"
+
+concurrent: 10
+checkInterval: 3
+logLevel: info
+rbac:
+  create: true
+  clusterWideAccess: false
+  rules:
+    - resources: ["pods"]
+      verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+    - resources: ["pods/exec"]
+      verbs: ["create", "patch", "delete"]
+    - resources: ["pods/log"]
+      verbs: ["get"]
+    - resources: ["pods/attach"]
+      verbs: ["create", "delete", "get", "list", "watch", "update", "patch"]
+    - resources: ["secrets"]
+      verbs: ["create", "delete", "get", "list", "update", "patch"]
+    - resources: ["configmaps"]
+      verbs: ["create", "delete", "get", "list", "update", "patch"]
+    - resources: ["services"]
+      verbs: ["create", "delete", "get", "list", "update", "patch"]
+
+serviceAccount:
+  create: true
+  annotations: {}
+
+podSecurityContext:
+  runAsUser: 100
+  fsGroup: 65533
+
+securityContext:
+  allowPrivilegeEscalation: true
+  readOnlyRootFilesystem: false
+  runAsNonRoot: false
+  privileged: true
+  capabilities:
+    add: ["SYS_ADMIN"]
+runners:
+  config: |
+    [[runners]]
+      name = "k3s-gitlab-runner"
+      url = "https://*****.com/"
+      token = "$RUNNER_TOKEN"
+      executor = "kubernetes"
+      tags = ["k3s"]
+      [runners.kubernetes]
+        namespace = "gitlab-runner"
+        image = "ubuntu:20.04"
+        privileged = true
+        cpu_limit = "1"
+        memory_limit = "2Gi"
+        cpu_request = "500m"
+        memory_request = "1Gi"
+        service_cpu_limit = "500m"
+        service_memory_limit = "1Gi"
+        helper_cpu_limit = "500m"
+        helper_memory_limit = "512Mi"
+        poll_timeout = 180
+        output_limit = 4096
+        [runners.kubernetes.build_container_security_context]
+          privileged = true
+        [runners.kubernetes.service_container_security_context]
+          privileged = true
+      [runners.cache]
+        Type = "local"
+        Shared = true
+
+resources:
+  limits:
+    memory: 512Mi
+    cpu: 500m
+  requests:
+    memory: 256Mi
+    cpu: 250m
+
+nodeSelector:
+  kubernetes.io/hostname: "*****"
+
+tolerations:
+  - key: "node-role.kubernetes.io/control-plane"
+    operator: "Exists"
+    effect: "NoSchedule"
+  - key: "node-role.kubernetes.io/master"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+replicas: 1
+
+livenessProbe:
+  initialDelaySeconds: 60
+  periodSeconds: 10
+  timeoutSeconds: 3
+  successThreshold: 1
+  failureThreshold: 3
+
+readinessProbe:
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 3
+  successThreshold: 1
+  failureThreshold: 3
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9252"
+  prometheus.io/path: "/metrics"
+
+metrics:
+  enabled: true
+  port: 9252
+
+service:
+  enabled: true
+  type: ClusterIP
